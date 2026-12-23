@@ -35,7 +35,10 @@ export class AnthropicProvider extends BaseProvider {
         {
           model: request.model,
           max_tokens: request.maxTokens ?? 1000,
-          temperature: request.temperature ?? 0.7,
+          // Claude 4.7 and later reject any temperature other than 1.
+          ...(request.temperature !== undefined
+            ? { temperature: request.temperature }
+            : {}),
           ...(request.systemPrompt !== undefined
             ? { system: request.systemPrompt }
             : {}),
