@@ -66,6 +66,78 @@ test("agent registration creates active agent", () => {
   );
 });
 
+test("suspended agent can be reactivated and can heartbeat again", () => {
+
+  const registry = new InMemoryAgentRegistry();
+  const agent = registerFixture(registry, { id: "agent-1", tools: ["search"] });
+
+  registry.suspend(agent.workspaceId, agent.id);
+
+  const reactivated = registry.reactivate(
+    agent.workspaceId,
+    agent.id,
+    "2026-09-05T00:00:00.000Z",
+  );
+
+  assert.equal(reactivated.status, "active");
+  assert.equal(reactivated.updatedAt, "2026-09-05T00:00:00.000Z");
+  assert.deepEqual(reactivated.declaredTools, ["search"]);
+
+  const seen = registry.heartbeat({
+    workspaceId: agent.workspaceId,
+    agentId: agent.id,
+    observedAt: "2026-09-05T00:01:00.000Z",
+  });
+
+  assert.equal(seen.lastSeenAt, "2026-09-05T00:01:00.000Z");
+});
+
+test("registering a suspended agent again does not reactivate it", () => {
+
+  const registry = new InMemoryAgentRegistry();
+  const agent = registerFixture(registry, { id: "agent-1" });
+
+  registry.suspend(agent.workspaceId, agent.id);
+
+  assert.equal(registerFixture(registry, { id: "agent-1" }).status, "suspended");
+});
+
+test("only a suspended agent can be reactivated", () => {
+
+  const registry = new InMemoryAgentRegistry();
+  const active = registerFixture(registry, { id: "active-agent" });
+  const deprecated = registerFixture(registry, { id: "deprecated-agent" });
+
+  registry.deprecate(deprecated.workspaceId, deprecated.id);
+
+  assert.throws(
+    () => registry.reactivate(active.workspaceId, active.id),
+    /cannot be reactivated from status active/,
+  );
+  assert.throws(
+    () => registry.reactivate(deprecated.workspaceId, deprecated.id),
+    /cannot be reactivated from status deprecated/,
+  );
+  assert.equal(
+    registry.getById(deprecated.workspaceId, deprecated.id)?.status,
+    "deprecated",
+  );
+});
+
+test("reactivation is tenant scoped", () => {
+
+  const registry = new InMemoryAgentRegistry();
+  const agent = registerFixture(registry, { id: "agent-1", workspaceId: "workspace-1" });
+
+  registry.suspend(agent.workspaceId, agent.id);
+
+  assert.throws(
+    () => registry.reactivate("workspace-2", agent.id),
+    /is not registered in workspace workspace-2/,
+  );
+  assert.equal(registry.getById(agent.workspaceId, agent.id)?.status, "suspended");
+});
+
 test("agent registry is tenant scoped", () => {
 
   const registry = new InMemoryAgentRegistry();
