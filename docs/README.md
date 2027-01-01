@@ -22,7 +22,7 @@ Start with the row that matches what you want to do.
 | [ADR-0001](./adr/0001-runtime-architecture.md) | Why the runtime is built this way |
 | [Concepts](./concepts/zero-trust.md) | [Zero trust](./concepts/zero-trust.md), [policy engine](./concepts/policy-engine.md), [human review](./concepts/human-review.md), [binary trap](./concepts/binary-trap.md) |
 | [Policies](./policies.md) | Policy cookbook |
-| [Plugin system](./PLUGIN_SYSTEM.md) | Extension points |
+| [Plugin system](./PLUGIN_SYSTEM.md) | Intended extension points, not connected to the public runtime yet |
 
 ## I want to adopt or evaluate it
 

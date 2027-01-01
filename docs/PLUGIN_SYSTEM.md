@@ -1,5 +1,12 @@
 # Aegisora Plugin System Architecture
 
+> **Status:** this page describes the intended design. In the published packages, a loaded plugin does not affect any decision yet.
+>
+> - You can load a plugin into a `PluginRegistry` from `@aegisora/plugins`, but `@aegisora/runtime` and `@aegisora/sdk` have no public way to connect that registry. Its `analyze()` is never called, and a `BLOCK` or `ESCALATE` it would return has no effect.
+> - Inside the repository, the unexported `AegisoraRuntime` class runs plugins for provider calls only. Protected tool calls do not go through plugins.
+>
+> Do not rely on a plugin for enforcement. To control tool calls today, use the task contract (`allowedTools`, `approvalRequiredTools`) and a tool's `preflight` check, as shown in the [SDK README](../core/packages/sdk/README.md) and the [threat cookbook](./security/THREAT_COOKBOOK.md). Progress is tracked in [#407](https://github.com/aegisora-ai/aegisora/issues/407).
+
 ## Overview
 
 Aegisora is designed as an extensible AI security platform.
@@ -167,16 +174,21 @@ Improve visibility.
 
 ## Plugin Interface
 
-Every plugin implements the Aegisora Plugin API.
+Every plugin implements the `AegisoraPlugin` interface from `@aegisora/plugins`. The three methods are optional.
 
 ```typescript
 interface AegisoraPlugin {
   name: string;
   version: string;
+  type: "SECURITY" | "POLICY" | "INTEGRATION" | "OBSERVABILITY";
+  permissions?: readonly ("READ_CONTEXT" | "ANALYZE_REQUEST" | "EMIT_AUDIT")[];
 
-  initialize(context: PluginContext): void;
-  analyze(request: AgentRequest): SecurityResult;
-  shutdown(): void;
+  initialize?(context: PluginContext): Promise<void>;
+  analyze?(
+    request: AgentRequest,
+    context: PluginAnalysisContext,
+  ): Promise<PluginAnalysisResult> | PluginAnalysisResult;
+  destroy?(): Promise<void>;
 }
 ```
 
@@ -201,7 +213,7 @@ Plugins return standardized results.
 
 ## Plugin Execution Model
 
-Plugins execute inside the runtime pipeline.
+In the intended design, plugins execute inside the runtime pipeline.
 
 ```
                 Agent Request
